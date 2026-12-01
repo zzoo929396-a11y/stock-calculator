@@ -249,6 +249,7 @@ function renderMoneyFields() {
   MONEY_FIELDS.forEach((id) => {
     if (document.activeElement !== $(id)) renderMoneyField(id);
   });
+  renderSavedList(); // 내 종목 목록의 평단도 지금 통화·환율로 (7-9)
 }
 
 // ---------------------------------------------------------
@@ -854,6 +855,20 @@ function saveCurrentHolding() {
   showToast(isNew ? "내 종목에 저장했어요" : "저장된 내용을 업데이트했어요");
 }
 
+/**
+ * 내 종목 목록의 평단 표시 (7-9)
+ *  - 한국 종목: 원래 원화 → 1,234원
+ *  - 미국 종목 + 달러로 보기: $250.00
+ *  - 미국 종목 + 원화로 보기(환율 있음): 337,500원 ($250.00)
+ *    저장된 진짜 값은 달러이고, 원화는 "지금 환율"로 바꾼 값이라 달러도 함께 보여줘요.
+ *  ※ 지금 보고 있는 시장과 상관없이 $/₩ 선택을 따라요. (한국 시장에서는 버튼이 숨겨지지만 선택은 기억해요)
+ */
+function formatSavedAvg(h) {
+  const usd = formatMoney(h.avg, h.market);
+  if (h.market !== "US" || state.currency !== "KRW" || !(getFxRate() > 0)) return usd;
+  return `${formatMoney(convertToKrw(h.avg, getFxRate()), "KR")} (${usd})`;
+}
+
 function loadHoldingToForm(h) {
   setMarket(h.market); // 시장 먼저 바꾸고 (다른 시장이면 이때 숫자 칸이 비워져요)
   // 같은 시장의 다른 종목이면 여기서 비워요 (이전 종목의 가격, 추가 매수 계획이 남지 않게)
@@ -894,7 +909,7 @@ function renderSavedList() {
     // textContent로 넣는 이유: 사용자가 입력한 글자에 HTML 태그가 섞여 있어도 안전하게 표시
     info.querySelector(".saved-name").textContent = `${h.market === "US" ? "🇺🇸" : "🇰🇷"} ${h.name}`;
     info.querySelector(".saved-meta").textContent =
-      `${h.ticker} · ${formatQty(h.qty)}주 · 평단 ${formatMoney(h.avg, h.market)}`;
+      `${h.ticker} · ${formatQty(h.qty)}주 · 평단 ${formatSavedAvg(h)}`;
     // 메모가 있으면 미리보기 (최대 2줄, CSS가 넘치는 부분을 …로 잘라요)
     if (h.memo) {
       const memo = document.createElement("span");

@@ -711,6 +711,34 @@ async function runFlow() {
   typeSearch(""); el("stockSearch").blur();
   check("빈칸으로 벗어나면 아무 일 없음", [val("holdQty"), isHidden(el("selectedRow"))], ["7", true]);
   click(marketBtn("US"));
+
+  section("7-9. 내 종목 목록도 달러/원화로");
+  goPage("holdings");
+  const savedMeta = (ticker) => [...document.querySelectorAll("#savedList .saved-meta")]
+    .map((m) => m.textContent).find((t) => t.startsWith(ticker + " "));
+  type("fxRate", "1350");
+  click(currencyBtn("USD"));
+  check("달러로 보기 → 목록도 달러", savedMeta("TSLA"), "TSLA · 10주 · 평단 $120.00");
+  click(currencyBtn("KRW"));
+  check("원화로 보기 → 목록도 원화 + 저장된 달러", savedMeta("TSLA"), "TSLA · 10주 · 평단 162,000원 ($120.00)");
+  check("다른 미국 종목도 원화", savedMeta("NVDA"), "NVDA · 1주 · 평단 256,500원 ($190.00)");
+  type("fxRate", "1400");
+  check("환율을 바꾸면 목록도 새 환율로", savedMeta("TSLA"), "TSLA · 10주 · 평단 168,000원 ($120.00)");
+  check("목록 평단이 원화여도 저장값은 달러 그대로", loadHoldings().find((h) => h.ticker === "TSLA").avg, 120);
+  check("원화 목록에서도 가로 넘침 없음", noOverflow(), true);
+  type("fxRate", "");
+  check("환율이 없으면 달러로", savedMeta("TSLA"), "TSLA · 10주 · 평단 $120.00");
+  type("fxRate", "1350");
+  click(marketBtn("KR"));
+  check("한국 시장을 보는 중에도 미국 종목은 고른 통화(원화)", savedMeta("TSLA"), "TSLA · 10주 · 평단 162,000원 ($120.00)");
+  typeSearch("삼성"); pick("005930");
+  type("holdQty", "2");
+  type("holdAvg", "70000");
+  click(el("saveHoldingBtn"));
+  check("한국 종목은 원화 그대로 (달러 없음)", savedMeta("005930"), "005930 · 2주 · 평단 70,000원");
+  click(marketBtn("US"));
+  click(currencyBtn("USD"));
+  check("달러로 돌아오면 목록도 달러", savedMeta("TSLA"), "TSLA · 10주 · 평단 $120.00");
   typeSearch("tsla"); pick("TSLA"); // 다음 단계(시세 버튼)를 위해 종목을 골라 둬요
 
   section("7-5. 페이지를 옮겨도 값 유지 + 설정으로 이동");
