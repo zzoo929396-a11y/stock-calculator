@@ -13,7 +13,7 @@
 // ---------------------------------------------------------
 // 1. 실제 저장 데이터 보호
 // ---------------------------------------------------------
-const FLOW_KEYS = ["watertaki.holdings", "watertaki.fxRate", "watertaki.finnhubKey", "watertaki.favorites"];
+const FLOW_KEYS = ["watertaki.holdings", "watertaki.fxRate", "watertaki.finnhubKey", "watertaki.favorites", "watertaki.lastPage"];
 const FLOW_BACKUP_KEY = "watertaki.flowBackup";
 
 /** 백업해 둔 실제 데이터를 되돌려요 */
@@ -37,6 +37,9 @@ localStorage.setItem(FLOW_BACKUP_KEY, JSON.stringify(
 FLOW_KEYS.forEach((k) => localStorage.removeItem(k));
 localStorage.setItem("watertaki.finnhubKey", "FAKE-TEST-KEY"); // 자동 시세가 동작하도록 가짜 키
 window.addEventListener("pagehide", flowRestoreStorage); // 테스트 중에 창을 닫아도 되돌려요
+// nav.js는 이 파일보다 먼저 불려서, 실제로 마지막에 보던 페이지로 열려 있어요.
+// 저장 데이터를 비웠으니 시작 페이지를 다시 골라요 (→ 홈)
+openStartPage();
 
 // ---------------------------------------------------------
 // 2. 가짜 인터넷 함수 (api.js의 함수를 덮어써요)
@@ -198,6 +201,21 @@ async function runFlow() {
     check(`메뉴 '${name}' → 그 페이지만 보임`, visiblePages(), [name]);
   }
   check("메뉴는 하나만 선택됨", document.querySelectorAll(".nav-item.active").length, 1);
+  // 마지막 페이지 기억 (7단계 마무리)
+  goPage("scenario");
+  check("페이지를 옮기면 이름을 저장", localStorage.getItem("watertaki.lastPage"), "scenario");
+  goPage("home");
+  check("홈으로 오면 홈을 저장", localStorage.getItem("watertaki.lastPage"), "home");
+  check("시작 페이지: 저장된 페이지", pickStartPage("buy"), "buy");
+  check("시작 페이지: 저장된 게 없으면 홈", pickStartPage(null), "home");
+  check("시작 페이지: 이상한 값이면 홈", pickStartPage("nope"), "home");
+  localStorage.setItem("watertaki.lastPage", "settings");
+  openStartPage(); // 앱을 다시 연 것처럼
+  check("다시 열면 마지막 페이지(설정)로", visiblePages(), ["settings"]);
+  check("다시 열면 메뉴도 설정이 선택됨", navItem("settings").classList.contains("active"), true);
+  localStorage.setItem("watertaki.lastPage", "nope");
+  openStartPage();
+  check("저장값이 이상하면 홈으로 열림", visiblePages(), ["home"]);
   click(document.querySelector('#homeGuide [data-go="holdings"]'));
   check("안내의 '내 종목 입력하기' 버튼 → 내 종목", visiblePages(), ["holdings"]);
   goPage("home");
@@ -669,6 +687,7 @@ async function runFlow() {
   click(el("fetchPriceBtn"));
   check("키 없이 '시세 불러오기' → 설정 페이지로", visiblePages(), ["settings"]);
   check("메뉴도 설정이 선택됨", navItem("settings").classList.contains("active"), true);
+  check("코드로 옮긴 설정 페이지도 기억", localStorage.getItem("watertaki.lastPage"), "settings");
   localStorage.setItem("watertaki.finnhubKey", "FAKE-TEST-KEY");
   for (const name of ["home", "holdings", "buy", "scenario", "settings"]) {
     goPage(name);
