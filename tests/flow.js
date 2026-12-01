@@ -675,6 +675,42 @@ async function runFlow() {
   typeSearch("삼성"); pick("005930");
   check("종목을 고르기 전에 입력해 둔 값은 그대로", val("holdQty"), "7");
   click(marketBtn("US"));
+  typeSearch("tsla"); pick("TSLA");
+
+  // 지금: TSLA 고름. 저장된 종목: TSLA (10주, $120), NVDA (1주, $190)
+  section("7-8. 직접 친 티커도 종목 전환 규칙");
+  type("holdQty", "15");
+  typeSearch("nvda");
+  check("치는 중에는 아직 그대로", val("holdQty"), "15");
+  el("stockSearch").blur(); // 목록에서 고르지 않고 칸을 벗어나요
+  check("직접 친 저장된 NVDA → 저장된 수량·평단", [val("holdQty"), val("holdAvg")], ["1", "190"]);
+  check("직접 쳐도 선택 표시 + 대문자 티커", [txt("selectedStock").includes("(NVDA)"), val("stockSearch")], [true, "NVDA"]);
+  type("holdQty", "2");
+  typeSearch("NVDA"); el("stockSearch").blur();
+  check("같은 종목을 다시 치면 고치던 값 그대로", val("holdQty"), "2");
+  typeSearch("zzzz"); el("stockSearch").blur();
+  check("목록에 없는 티커 → 보유 현황 비움", [val("holdQty"), val("holdAvg")], ["", ""]);
+  check("목록에 없는 티커도 선택 표시 (이름 = 티커)", txt("selectedStock"), "✓ ZZZZ (ZZZZ)");
+  check("목록에 없는 티커도 ☆ 버튼", isHidden(el("selectedRow")), false);
+  type("holdQty", "4");
+  typeSearch("qqqqq");
+  check("목록에 없으면 '그대로 입력' 안내", el("suggestions").textContent.includes("그대로 입력"), true);
+  el("stockSearch").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  check("목록 없이 Enter → 종목으로 정함", [txt("selectedStock").includes("(QQQQQ)"), val("holdQty")], [true, ""]);
+  const qc3 = fake.quoteCalls;
+  el("stockSearch").blur();
+  check("Enter 뒤 칸을 벗어나도 다시 처리하지 않음", fake.quoteCalls, qc3);
+  typeSearch("tsla"); el("stockSearch").blur();
+  await waitFor(() => val("currentPrice") === "250");
+  check("직접 친 tsla → 저장값 + 시세 자동", [val("holdQty"), val("holdAvg"), val("currentPrice")], ["10", "120", "250"]);
+  click(marketBtn("KR"));
+  type("holdQty", "7");
+  typeSearch("삼성전자"); el("stockSearch").blur();
+  check("한국: 종목명을 정확히 치면 그 종목 (코드)", val("stockSearch"), "005930");
+  check("종목을 고르기 전에 입력해 둔 값은 그대로 (직접 쳐도)", val("holdQty"), "7");
+  typeSearch(""); el("stockSearch").blur();
+  check("빈칸으로 벗어나면 아무 일 없음", [val("holdQty"), isHidden(el("selectedRow"))], ["7", true]);
+  click(marketBtn("US"));
   typeSearch("tsla"); pick("TSLA"); // 다음 단계(시세 버튼)를 위해 종목을 골라 둬요
 
   section("7-5. 페이지를 옮겨도 값 유지 + 설정으로 이동");

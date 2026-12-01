@@ -436,6 +436,20 @@ function chooseStock(stock) {
   fetchCurrentPrice({ auto: true });
 }
 
+/**
+ * 검색칸에 직접 친 글자를 종목으로 정해요 (7-8).
+ * 자동완성에서 고르지 않고 칸을 벗어나거나 Enter를 누르면 불려요.
+ * 목록에서 고른 것과 똑같이 chooseStock()을 써요. 그래서 입력칸 비우기, 저장된 보유 현황 채우기,
+ * 메모, ☆ 버튼, 시세 불러오기가 모두 같은 규칙으로 동작해요.
+ * 글자를 칠 때마다가 아니라 "다 쳤을 때" 한 번만 해요. (T, TS, TSL을 칠 때마다 비워지면 안 되니까요)
+ */
+function commitTypedStock() {
+  if (state.selectedStock) return; // 이미 골랐으면 할 일 없음
+  const stock = getCurrentStock(); // 목록에 정확히 같은 종목이 있으면 그 종목, 없으면 친 글자 그대로
+  if (!stock) return;              // 빈칸
+  chooseStock(stock);
+}
+
 // 입력칸(현재 주가, 보유 현황, 추가 매수 계획, 시나리오)이 지금 어느 종목의 값인지.
 // 아직 종목을 고르기 전이거나 시장을 바꾼 직후면 null
 let formTicker = null;
@@ -589,8 +603,9 @@ function getCurrentStock() {
   );
   if (exact) return exact;
 
+  // 미국은 티커를 대문자로, 이름도 티커로 (✓ 표시가 "✓ gme (GME)"처럼 보이지 않게)
   const ticker = state.market === "US" ? typed.toUpperCase() : typed;
-  return { ticker, name: typed };
+  return { ticker, name: state.market === "US" ? ticker : typed };
 }
 
 // ---------------------------------------------------------
@@ -944,6 +959,13 @@ setupAutocomplete({
 
 // 검색어를 다시 고치면 "선택됨" 표시 해제
 $("stockSearch").addEventListener("input", () => setSelectedStock(null));
+
+// 직접 친 티커도 종목 고르기로 처리 (7-8): 검색칸을 벗어나거나, 목록 없이 Enter를 누를 때
+// (목록이 열려 있을 때 Enter는 search.js가 먼저 첫 결과를 골라요. 그러면 여기서는 할 일이 없어요)
+$("stockSearch").addEventListener("blur", commitTypedStock);
+$("stockSearch").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") commitTypedStock();
+});
 
 // 숫자 입력칸이 바뀔 때마다 즉시 다시 계산 ("계산" 버튼이 필요 없어요)
 ["holdQty", "buyQty"].forEach((id) => {
