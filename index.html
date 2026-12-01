@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <!-- 모바일에서 화면 폭에 맞게 보이도록 하는 설정 (반응형의 기본) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>물타기 계산기</title>
+  <!-- Pretendard: 토스 같은 금융 앱에서 많이 쓰는 깔끔한 한글 글꼴 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ===================== 메뉴 (7-5) =====================
+       PC: 왼쪽 사이드 메뉴 / 모바일: 화면 아래 탭바. 같은 버튼을 CSS로 다르게 보여줘요.
+       data-go="페이지 이름": 누르면 그 페이지로 가요 (nav.js) -->
+  <nav class="nav" aria-label="메뉴">
+    <p class="nav-brand">💧 물타기 계산기</p>
+    <button type="button" class="nav-item" data-go="home"><span class="nav-icon">🏠</span><span class="nav-label">홈</span></button>
+    <button type="button" class="nav-item" data-go="holdings"><span class="nav-icon">📋</span><span class="nav-label">내 종목</span></button>
+    <button type="button" class="nav-item" data-go="buy"><span class="nav-icon">➕</span><span class="nav-label">추가 매수</span></button>
+    <button type="button" class="nav-item" data-go="scenario"><span class="nav-icon">📊</span><span class="nav-label">시나리오</span></button>
+    <button type="button" class="nav-item" data-go="settings"><span class="nav-icon">⚙️</span><span class="nav-label">설정</span></button>
+  </nav>
+
+  <div class="main">
+    <header class="app-header">
+      <h1>물타기 계산기</h1>
+      <p class="subtitle">추가 매수 후 평단과 본전까지의 거리를 한눈에</p>
+    </header>
+
+    <!-- 상단 요약 줄: 모든 페이지 맨 위. 지금 보고 있는 종목과 금액 표시($/₩) 전환 -->
+    <div class="card summary-bar">
+      <div class="summary-row">
+        <!-- 누르면 '내 종목' 페이지로 -->
+        <button type="button" class="summary-info" data-go="holdings">
+          <span class="summary-stock" id="summaryStock">종목을 골라 주세요</span>
+          <span class="summary-meta" id="summaryMeta"></span>
+        </button>
+        <!-- 금액 표시 통화 (미국 주식일 때만 보여요). 입력칸과 결과에 모두 적용돼요 -->
+        <div class="segmented segmented-xs currency-toggle" id="currencyToggle">
+          <button type="button" class="segment active" data-currency="USD" aria-label="달러로 보기">$</button>
+          <button type="button" class="segment" data-currency="KRW" aria-label="원화로 보기">₩</button>
+        </div>
+      </div>
+      <p class="hint currency-note" id="currencyNote"></p>
+    </div>
+
+    <main>
+
+      <!-- ===================== 🏠 홈: 결과 요약판 ===================== -->
+      <section class="page" data-page="home" aria-label="홈">
+
+        <!-- 아직 계산할 수 없을 때 다음 할 일 안내 (app.js가 보이거나 숨겨요) -->
+        <div class="card home-guide" id="homeGuide">
+          <h2 class="card-title">이렇게 시작해요</h2>
+          <ol class="guide-steps">
+            <li><strong>내 종목</strong>에서 종목을 고르고 보유 수량과 평단을 입력해요</li>
+            <li><strong>추가 매수</strong>에서 살 가격과 금액을 입력해요</li>
+            <li>여기 홈에서 새 평단과 본전까지 필요한 상승률을 확인해요</li>
+          </ol>
+          <div class="guide-buttons">
+            <button type="button" class="btn-secondary" data-go="holdings">📋 내 종목 입력하기</button>
+            <button type="button" class="btn-secondary" data-go="buy">➕ 추가 매수 계획</button>
+          </div>
+        </div>
+
+        <!-- 핵심 결과 1: 새로운 평균 단가 (파란색 강조) -->
+        <div class="card highlight highlight-blue">
+          <p class="highlight-label">물타기 후 새로운 평단</p>
+          <p class="highlight-value" id="newAvg">—</p>
+          <p class="highlight-sub" id="newAvgSub">기존 평단 — → 변화 —</p>
+        </div>
+
+        <!-- 핵심 결과 2: 본전까지 필요한 상승률 (주황색 강조) -->
+        <div class="card highlight highlight-orange">
+          <p class="highlight-label">본전까지 필요한 상승률</p>
+          <p class="highlight-value" id="breakEven">—</p>
+          <p class="highlight-sub" id="breakEvenSub">현재 주가 기준으로 계산해요</p>
+        </div>
+
+        <!-- 상세 결과 -->
+        <div class="card">
+          <h2 class="card-title">상세 결과</h2>
+          <ul class="detail-list">
+            <li><span>물타기 후 수익률</span><strong id="profitRate">—</strong></li>
+            <li><span>물타기 전 수익률</span><strong id="profitRateBefore">—</strong></li>
+            <li><span>평가 손익</span><strong id="profitAmount">—</strong></li>
+            <li><span>추가 매수 수량</span><strong id="addQty">—</strong></li>
+            <li><span>총 보유 수량</span><strong id="totalQty">—</strong></li>
+            <li><span>총 매입 금액</span><strong id="totalCost">—</strong></li>
+            <li><span>현재 평가 금액</span><strong id="totalValue">—</strong></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ===================== 📋 내 종목 ===================== -->
+      <section class="page" data-page="holdings" aria-label="내 종목" hidden>
+
+        <!-- 저장된 내 종목 -->
+        <div class="card">
+          <h2 class="card-title">내 종목 <span class="count" id="savedCount">0</span></h2>
+          <p class="empty-text" id="savedEmpty">아직 저장된 종목이 없어요.<br>아래에서 보유 현황을 입력하고 저장해 보세요.</p>
+          <ul class="saved-list" id="savedList"></ul>
+        </div>
+
+        <!-- 종목 정보 -->
+        <div class="card">
+          <h2 class="card-title">종목 정보</h2>
+
+          <!-- 미국/한국 선택 버튼 (토스 스타일 '세그먼트' 버튼) -->
+          <div class="segmented" id="marketToggle">
+            <button type="button" class="segment active" data-market="US">🇺🇸 미국 주식</button>
+            <button type="button" class="segment" data-market="KR">🇰🇷 한국 주식</button>
+          </div>
+
+          <!-- 종목 검색 (티커/종목명 자동완성) -->
+          <div class="field">
+            <label class="field-label" for="stockSearch">종목 검색</label>
+            <div class="input-row">
+              <div class="search-box">
+                <div class="input-wrap">
+                  <input type="text" id="stockSearch" placeholder="티커 또는 종목명" autocomplete="off">
+                </div>
+                <!-- 자동완성 결과가 여기에 표시돼요 -->
+                <ul class="suggestions" id="suggestions" hidden></ul>
+              </div>
+              <button type="button" class="btn-secondary" id="fetchPriceBtn">시세 불러오기</button>
+            </div>
+            <!-- 고른 종목 + 즐겨찾기 버튼 (7-4). ☆를 누르면 ★로 바뀌고 즐겨찾기에 추가돼요 -->
+            <div class="selected-row" id="selectedRow" hidden>
+              <p class="selected-stock" id="selectedStock"></p>
+              <button type="button" class="fav-toggle" id="favToggle" aria-pressed="false">☆</button>
+            </div>
+            <!-- 즐겨찾기 종목 버튼. 지금 시장(미국/한국)의 즐겨찾기만 보여요. 누르면 바로 골라져요 -->
+            <div class="fav-chips" id="favChips" hidden></div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="currentPrice">현재 주가</label>
+            <div class="input-wrap">
+              <input type="text" id="currentPrice" placeholder="0" inputmode="decimal" autocomplete="off">
+              <span class="unit unit-money">$</span>
+            </div>
+            <p class="hint" id="priceHint"></p>
+          </div>
+        </div>
+
+        <!-- 내 보유 현황 -->
+        <div class="card">
+          <h2 class="card-title">내 보유 현황</h2>
+
+          <div class="field">
+            <label class="field-label" for="holdQty">보유 수량</label>
+            <div class="input-wrap">
+              <input type="text" id="holdQty" placeholder="0" inputmode="decimal" autocomplete="off">
+              <span class="unit">주</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="holdAvg">평균 매입 단가</label>
+            <div class="input-wrap">
+              <input type="text" id="holdAvg" placeholder="0" inputmode="decimal" autocomplete="off">
+              <span class="unit unit-money">$</span>
+            </div>
+          </div>
+
+          <!-- 메모 (6단계): 저장 버튼을 누르면 함께 저장돼요 -->
+          <div class="field">
+            <label class="field-label" for="holdMemo">메모 <span class="label-sub">선택</span></label>
+            <textarea id="holdMemo" class="memo-input" rows="3" maxlength="500"
+              placeholder="예) 실적 발표 후 다시 보기, 80달러 오면 추가 매수"></textarea>
+            <p class="hint memo-hint">
+              <span id="memoHint">'내 종목으로 저장'을 누르면 함께 저장돼요</span>
+              <span class="memo-count" id="memoCount">0 / 500</span>
+            </p>
+          </div>
+
+          <button type="button" class="btn-primary" id="saveHoldingBtn">💾 내 종목으로 저장</button>
+        </div>
+      </section>
+
+      <!-- ===================== ➕ 추가 매수 ===================== -->
+      <section class="page" data-page="buy" aria-label="추가 매수" hidden>
+        <div class="card">
+          <h2 class="card-title">추가 매수 계획</h2>
+
+          <div class="field">
+            <label class="field-label" for="buyPrice">추가 매수 예정 가격</label>
+            <div class="input-wrap">
+              <input type="text" id="buyPrice" placeholder="0" inputmode="decimal" autocomplete="off">
+              <span class="unit unit-money">$</span>
+            </div>
+          </div>
+
+          <!-- 금액으로 / 수량으로 선택 -->
+          <div class="segmented segmented-sm" id="buyModeToggle">
+            <button type="button" class="segment active" data-mode="amount">금액으로 입력</button>
+            <button type="button" class="segment" data-mode="qty">수량으로 입력</button>
+          </div>
+
+          <div class="field" id="buyAmountField">
+            <label class="field-label" for="buyAmount">추가 매수 금액</label>
+            <div class="input-wrap">
+              <input type="text" id="buyAmount" placeholder="0" inputmode="decimal" autocomplete="off">
+              <span class="unit unit-money">$</span>
+            </div>
+          </div>
+
+          <div class="field" id="buyQtyField" hidden>
+            <label class="field-label" for="buyQty">추가 매수 수량</label>
+            <div class="input-wrap">
+              <input type="text" id="buyQty" placeholder="0" inputmode="decimal" autocomplete="off">
+              <span class="unit">주</span>
+            </div>
+          </div>
+
+          <p class="hint buy-hint" id="buyHint"></p>
+
+          <!-- 결과 미리보기 (7-5): 홈까지 가지 않아도 핵심 결과를 바로 볼 수 있게 -->
+          <div class="buy-preview">
+            <p id="buyPreview">보유 현황과 추가 매수 계획을 입력하면 결과가 나와요</p>
+            <button type="button" class="btn-secondary btn-sm" data-go="home">홈에서 자세히</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== 📊 시나리오 ===================== -->
+      <section class="page" data-page="scenario" aria-label="시나리오" hidden>
+        <!-- 비교할 시나리오 입력 ('추가 매수' 페이지의 계획 = 시나리오 A) -->
+        <div class="card" id="scenarioCard">
+          <h2 class="card-title">비교할 시나리오 <span class="label-sub">'추가 매수' 계획이 A예요</span></h2>
+          <p class="empty-text" id="scenarioEmpty">다른 가격이나 금액으로 사면 어떻게 될지 B, C…로 추가해서 나란히 비교해 보세요.</p>
+          <!-- 시나리오 줄은 scenario.js가 만들어요 -->
+          <ul class="scenario-list" id="scenarioList"></ul>
+          <button type="button" class="btn-secondary btn-block" id="addScenarioBtn">+ 시나리오 추가</button>
+        </div>
+
+        <!-- 시나리오 비교 결과 -->
+        <div class="card" id="compareCard">
+          <h2 class="card-title">시나리오 비교</h2>
+          <p class="empty-text" id="compareEmpty">위에서 시나리오를 추가하면 여기에 나란히 보여줘요.</p>
+          <!-- 비교 카드는 scenario.js가 만들어요 -->
+          <div class="compare-grid" id="compareGrid"></div>
+        </div>
+      </section>
+
+      <!-- ===================== ⚙️ 설정 ===================== -->
+      <section class="page" data-page="settings" aria-label="설정" hidden>
+        <!-- 미국 주식 시세용 API 키 -->
+        <div class="card" id="settingsCard">
+          <h2 class="card-title">Finnhub API 키</h2>
+          <div class="field">
+            <label class="field-label" for="apiKey">API 키 <span class="label-sub">미국 주식 시세·검색용</span></label>
+            <div class="input-row">
+              <div class="input-wrap">
+                <!-- type="password": 화면에 ●●●로 가려서 보여줘요 -->
+                <input type="password" id="apiKey" placeholder="키를 붙여넣어 주세요" autocomplete="off" spellcheck="false">
+              </div>
+              <button type="button" class="btn-secondary" id="apiKeySaveBtn">저장</button>
+            </div>
+            <p class="hint" id="apiKeyHint"></p>
+            <p class="hint hint-small">
+              <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io</a>에서 무료로 가입하면 받을 수 있어요.
+              키는 이 브라우저에만 저장돼요.
+            </p>
+          </div>
+        </div>
+
+        <!-- 적용 환율 (USD → KRW). 자동으로 불러오고, 직접 고칠 수도 있어요 -->
+        <div class="card" id="rateField">
+          <h2 class="card-title">적용 환율</h2>
+          <div class="field">
+            <label class="field-label" for="fxRate">1 USD 당 <span class="label-sub">미국 주식을 원화로 볼 때 써요</span></label>
+            <div class="input-row">
+              <div class="input-wrap">
+                <input type="text" id="fxRate" placeholder="불러오는 중…" inputmode="decimal" autocomplete="off">
+                <span class="unit">원</span>
+              </div>
+              <button type="button" class="btn-secondary" id="fxRefreshBtn">↻ 새로고침</button>
+            </div>
+            <p class="hint" id="fxHint">환율을 불러오는 중이에요…</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+  <!-- 잠깐 떴다 사라지는 알림 -->
+  <div class="toast" id="toast" role="status"></div>
+
+  <!-- 스크립트 순서가 중요해요: 앞 파일의 함수를 뒤 파일이 사용하기 때문 -->
+  <script src="js/stocks.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/calc.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/numinput.js"></script>
+  <script src="js/scenario.js"></script>
+  <script src="js/nav.js"></script>
+  <!-- 통합 테스트(tests/flow.html)용: 주소 끝이 #flowtest일 때만 테스트 스크립트를 불러와요. 평소에는 아무 일도 안 해요.
+       app.js보다 먼저 불러야 해서(인터넷 함수를 가짜로 바꾸려고) 여기에 있어요. -->
+  <script>
+    if (location.hash === "#flowtest") document.write('<script src="tests/flow.js"><\/script>');
+  </script>
+  <script src="js/app.js"></script>
+</body>
+</html>

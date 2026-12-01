@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>물타기 계산기 통합 테스트</title>
+  <style>
+    body { font-family: "Malgun Gothic", sans-serif; padding: 24px; line-height: 1.7; color: #191f28; }
+    .pass { color: #0a8a4a; }
+    .fail { color: #f04452; font-weight: bold; }
+    h3 { margin: 16px 0 4px; }
+    #summary { font-size: 20px; font-weight: bold; margin: 16px 0; }
+    .frames { display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; }
+    .frames figure { margin: 0; }
+    .frames figcaption { font-size: 13px; color: #6b7684; }
+    iframe { border: 1px solid #e5e8eb; border-radius: 12px; height: 640px; background: #f2f4f6; }
+  </style>
+</head>
+<body>
+  <h1>🧪 통합 테스트 (화면 흐름)</h1>
+  <p>
+    앱을 <strong>PC 폭(1100px)</strong>과 <strong>휴대폰 폭(375px)</strong>으로 한 번씩 열어서
+    종목 검색 → 시세 → 보유 입력 → 원화 전환 → 시나리오 비교 → 저장 → 불러오기를 자동으로 해 봐요.<br>
+    인터넷 대신 가짜 응답을 쓰고(환율 1,350원, TSLA $250 등), 실제 저장 데이터는 백업했다가 되돌려요.
+  </p>
+  <div id="summary">실행 중이에요…</div>
+  <div class="frames" id="frames"></div>
+  <div id="results"></div>
+
+  <script>
+    // 두 폭을 "차례로" 실행해요. 동시에 열면 같은 저장 공간(localStorage)을 함께 써서 서로 꼬여요.
+    const RUNS = [
+      { label: "PC", width: 1100 },
+      { label: "휴대폰", width: 375 },
+    ];
+    const results = [];
+
+    function runNext(i) {
+      if (i >= RUNS.length) return showSummary();
+      const run = RUNS[i];
+
+      const fig = document.createElement("figure");
+      const cap = document.createElement("figcaption");
+      cap.textContent = `${run.label} · ${run.width}px`;
+      const frame = document.createElement("iframe");
+      frame.style.width = run.width + "px";
+      fig.append(cap, frame);
+      document.getElementById("frames").appendChild(fig);
+
+      // 앱(iframe 안)이 테스트를 끝내면 postMessage로 결과를 보내와요
+      function onMessage(e) {
+        if (e.source !== frame.contentWindow || !e.data || e.data.type !== "flowtest") return;
+        window.removeEventListener("message", onMessage);
+        results.push({ ...run, ...e.data });
+        showRun(results[results.length - 1]);
+        runNext(i + 1);
+      }
+      window.addEventListener("message", onMessage);
+      frame.src = "../index.html#flowtest";
+    }
+
+    function showRun(r) {
+      const box = document.getElementById("results");
+      const h = document.createElement("h2");
+      h.textContent = `${r.label} (${r.width}px): ${r.pass}개 통과, ${r.fail}개 실패`;
+      h.className = r.fail ? "fail" : "pass";
+      box.appendChild(h);
+      r.lines.forEach((l) => {
+        const p = document.createElement(l.section ? "h3" : "p");
+        if (l.section) {
+          p.textContent = l.section;
+        } else {
+          p.className = l.ok ? "pass" : "fail";
+          p.textContent = (l.ok ? "✅ " : "❌ ") + l.name + (l.ok ? "" : `  (${l.detail})`);
+        }
+        box.appendChild(p);
+      });
+    }
+
+    function showSummary() {
+      const pass = results.reduce((s, r) => s + r.pass, 0);
+      const fail = results.reduce((s, r) => s + r.fail, 0);
+      const el = document.getElementById("summary");
+      el.textContent = fail === 0
+        ? `🎉 모두 통과! (${pass}개)`
+        : `⚠️ ${fail}개 실패 / ${pass}개 통과`;
+      el.className = fail ? "fail" : "pass";
+    }
+
+    runNext(0);
+  </script>
+</body>
+</html>

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>물타기 계산기 테스트</title>
+  <style>
+    body { font-family: "Malgun Gothic", sans-serif; padding: 24px; line-height: 1.7; }
+    .pass { color: #0a8a4a; }
+    .fail { color: #f04452; font-weight: bold; }
+    #summary { font-size: 20px; font-weight: bold; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <h1>🧪 테스트 결과</h1>
+  <p>이 파일을 브라우저로 열면 자동으로 테스트가 실행돼요. 실제 저장 데이터는 건드리지 않아요.</p>
+  <div id="results"></div>
+  <div id="summary"></div>
+
+  <script src="../js/stocks.js"></script>
+  <script src="../js/search.js"></script>
+  <script src="../js/storage.js"></script>
+  <script src="../js/calc.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/numinput.js"></script>
+  <script>
+    // ---- 아주 작은 테스트 도구 ----
+    let pass = 0, fail = 0;
+
+    // 소수 계산은 컴퓨터에서 아주 작은 오차가 생길 수 있어요 (예: 0.1 + 0.2 = 0.30000000000000004)
+    // 그래서 숫자는 소수점 넷째 자리까지 반올림해서 비교해요.
+    const round4 = (v) => (typeof v === "number" ? Math.round(v * 10000) / 10000 : v);
+
+    function check(name, actual, expected) {
+      actual = Array.isArray(actual) ? actual.map(round4) : round4(actual);
+      expected = Array.isArray(expected) ? expected.map(round4) : round4(expected);
+      const ok = JSON.stringify(actual) === JSON.stringify(expected);
+      ok ? pass++ : fail++;
+      const p = document.createElement("p");
+      p.className = ok ? "pass" : "fail";
+      p.textContent = (ok ? "✅ " : "❌ ") + name +
+        (ok ? "" : `  (결과: ${JSON.stringify(actual)}, 기대: ${JSON.stringify(expected)})`);
+      document.getElementById("results").appendChild(p);
+    }
+
+    // ---- 1. 종목 검색 ----
+    const us = (q) => searchStocks(q, "US").map((s) => s.ticker);
+    check("T 입력 → TSLA가 결과에 포함", us("T").includes("TSLA"), true);
+    check("소문자 t도 대문자 T와 같은 결과", us("t"), us("T"));
+    check("TS 입력 → 첫 번째가 TSLA", us("TS")[0], "TSLA");
+    check("한글명 '테슬라' → TSLA, TSLL(테슬라 2배)", us("테슬라"), ["TSLA", "TSLL"]);
+    check("한 글자 '테' → 첫 번째가 TSLA", us("테")[0], "TSLA");
+    check("영문명 'tes' → 첫 번째가 TSLA", us("tes")[0], "TSLA");
+    check("이름 중간 글자 '슬라' → 첫 번째가 TSLA", us("슬라")[0], "TSLA");
+    check("새로 추가한 종목 검색: '서클' → CRCL", us("서클")[0], "CRCL");
+    check("새로 추가한 국내 ETF: 'TIGER 미국' → 4개", searchStocks("TIGER 미국", "KR").length, 4);
+    check("빈 검색어 → 결과 없음", us("   "), []);
+    check("결과는 최대 8개", us("a").length <= 8, true);
+    check("한국 '삼성' → 첫 번째가 삼성전자", searchStocks("삼성", "KR")[0].name, "삼성전자");
+    check("한국 코드 '0059' → 삼성전자, 삼성전자우",
+      searchStocks("0059", "KR").map((s) => s.name), ["삼성전자", "삼성전자우"]);
+    check("미국 목록에 중복 티커 없음", new Set(STOCKS.US.map((s) => s.ticker)).size, STOCKS.US.length);
+    check("한국 목록에 중복 코드 없음", new Set(STOCKS.KR.map((s) => s.ticker)).size, STOCKS.KR.length);
+
+    // ---- 3. 계산 공식 (손으로 계산한 정답과 비교) ----
+    const section = (title) => {
+      const h = document.createElement("h3");
+      h.textContent = title;
+      document.getElementById("results").appendChild(h);
+    };
+
+    section("예시 1) 10주 × $100 보유, $80에 10주 추가, 현재가 $85");
+    let r = simulate({ holdQty: 10, holdAvg: 100, buyQty: 10, buyPrice: 80, currentPrice: 85 });
+    check("새 평단 = (1000 + 800) ÷ 20 = $90", r.newAvg, 90);
+    check("총 수량 = 20주", r.totalQty, 20);
+    check("총 매입 금액 = $1,800", r.totalCost, 1800);
+    check("현재 평가 금액 = 20 × 85 = $1,700", r.totalValue, 1700);
+    check("평가 손익 = 1700 − 1800 = −$100", r.profitAmount, -100);
+    check("물타기 후 수익률 = (85 − 90) ÷ 90 = −5.5556%", r.profitRate, -5.5556);
+    check("물타기 전 수익률 = (85 − 100) ÷ 100 = −15%", r.profitRateBefore, -15);
+    check("본전까지 = (90 − 85) ÷ 85 = +5.8824%", r.breakEvenRate, 5.8824);
+    check("평단 변화 = (90 − 100) ÷ 100 = −10%", r.avgChangeRate, -10);
+    check("수익률 = 손익 ÷ 매입금액 과 같은지 (교차 검증)", r.profitRate, r.profitAmount / r.totalCost * 100);
+
+    section("예시 2) 금액 ↔ 수량 환산");
+    check("$800 ÷ $80 = 10주", calcBuyQty(800, 80), 10);
+    check("$150 ÷ $120 = 1.25주 (소수점 주식)", calcBuyQty(150, 120), 1.25);
+    check("$100 ÷ $3 = 33.3333주", calcBuyQty(100, 3), 33.3333);
+    check("10주 × $80 = $800", calcBuyAmount(10, 80), 800);
+    check("0.5주 × $250.5 = $125.25", calcBuyAmount(0.5, 250.5), 125.25);
+    check("가격이 0이면 0주 (0으로 나누기 방지)", calcBuyQty(800, 0), 0);
+
+    section("예시 3) 소수점 주식: 2.5주 × $200 보유, $120에 $150어치 추가");
+    r = simulate({ holdQty: 2.5, holdAvg: 200, buyQty: calcBuyQty(150, 120), buyPrice: 120, currentPrice: 0 });
+    check("총 수량 = 2.5 + 1.25 = 3.75주", r.totalQty, 3.75);
+    check("새 평단 = 650 ÷ 3.75 = $173.3333", r.newAvg, 173.3333);
+    check("현재가가 없으면 수익률은 계산 안 함", [r.profitRate, r.breakEvenRate], [null, null]);
+
+    section("예시 4) 한국 주식: 삼성전자 10주 × 70,000원, 55,000원에 5주 추가, 현재가 60,000원");
+    r = simulate({ holdQty: 10, holdAvg: 70000, buyQty: 5, buyPrice: 55000, currentPrice: 60000 });
+    check("새 평단 = (700,000 + 275,000) ÷ 15 = 65,000원", r.newAvg, 65000);
+    check("물타기 후 수익률 = (60000 − 65000) ÷ 65000 = −7.6923%", r.profitRate, -7.6923);
+    check("본전까지 = (65000 − 60000) ÷ 60000 = +8.3333%", r.breakEvenRate, 8.3333);
+
+    section("예시 5) 특별한 상황");
+    check("50% 하락 → 본전까지 100% 상승 필요", calcBreakEvenRate(100, 50), 100);
+    check("이미 수익 중 (평단 $90, 현재 $99) → 수익률 +10%", calcProfitRate(90, 99), 10);
+    check("이미 수익 중 → 본전 상승률이 0 이하", calcBreakEvenRate(90, 99) <= 0, true);
+    check("추가 매수 없음 → 평단 그대로", simulate({ holdQty: 10, holdAvg: 100, buyQty: 0, buyPrice: 0, currentPrice: 85 }).newAvg, 100);
+    check("기존 보유 없이 새로 매수 → 평단 = 매수가", simulate({ holdQty: 0, holdAvg: 0, buyQty: 4, buyPrice: 50, currentPrice: 55 }).newAvg, 50);
+    check("평단보다 비싸게 추가 매수(불타기) → 평단 상승",
+      simulate({ holdQty: 10, holdAvg: 100, buyQty: 10, buyPrice: 120, currentPrice: 120 }).newAvg, 110);
+    check("아무것도 입력 안 함 → null", simulate({ holdQty: 0, holdAvg: 0, buyQty: 0, buyPrice: 0, currentPrice: 0 }), null);
+    check("수량만 있고 평단 없음 → null (덜 입력됨)", simulate({ holdQty: 10, holdAvg: 0, buyQty: 0, buyPrice: 0, currentPrice: 85 }), null);
+    check("추가 수량만 있고 가격 없음 → null", simulate({ holdQty: 10, holdAvg: 100, buyQty: 5, buyPrice: 0, currentPrice: 85 }), null);
+
+    section("예시 6) 달러 → 원화 환산 (환율 1,350원 가정)");
+    check("$90 × 1,350 = 121,500원", convertToKrw(90, 1350), 121500);
+    check("소수 환율: $1 × 1,343.04 = 1,343.04원", convertToKrw(1, 1343.04), 1343.04);
+    check("손실도 환산: −$100 × 1,350 = −135,000원", convertToKrw(-100, 1350), -135000);
+    check("$0 → 0원", convertToKrw(0, 1350), 0);
+    check("환율이 0이면 환산 안 함 → null", convertToKrw(90, 0), null);
+    check("환율이 비어 있으면 → null", convertToKrw(90, undefined), null);
+    check("금액이 null(현재가 없음)이면 → null", convertToKrw(null, 1350), null);
+
+    // 예시 1을 원화로 바꿔도 수익률(%)은 그대로인지 (같은 환율을 곱했으니 비율은 같아야 해요)
+    r = simulate({ holdQty: 10, holdAvg: 100, buyQty: 10, buyPrice: 80, currentPrice: 85 });
+    const krwAvg = convertToKrw(r.newAvg, 1350);         // 121,500원
+    const krwPrice = convertToKrw(85, 1350);             // 114,750원
+    check("예시 1 원화 새 평단 = $90 × 1,350 = 121,500원", krwAvg, 121500);
+    check("예시 1 원화 평가 손익 = −$100 × 1,350 = −135,000원", convertToKrw(r.profitAmount, 1350), -135000);
+    check("원화로 계산한 수익률 = 달러 수익률 (−5.5556%)", calcProfitRate(krwAvg, krwPrice), r.profitRate);
+    check("원화로 계산한 본전 상승률 = 달러 기준 (+5.8824%)", calcBreakEvenRate(krwAvg, krwPrice), r.breakEvenRate);
+
+    section("예시 7) Finnhub 시세 응답 해석 (인터넷 없이 가짜 응답으로 확인)");
+    const q = parseFinnhubQuote({ c: 251.5, d: 3.02, dp: 1.2154, h: 253, l: 247, o: 248, pc: 248.48, t: 1795564800 });
+    check("현재가 c → price = 251.5", q.price, 251.5);
+    check("전일 대비 dp → changePercent = 1.2154%", q.changePercent, 1.2154);
+    check("시각 t(초) → updatedAt(밀리초)", q.updatedAt, 1795564800000);
+    const notFound = (data) => { try { parseFinnhubQuote(data); return "통과됨"; } catch (e) { return e.code; } };
+    check("없는 티커 응답 { c: 0 } → NOT_FOUND", notFound({ c: 0, d: null, dp: null, pc: 0, t: 0 }), "NOT_FOUND");
+    check("빈 응답 {} → NOT_FOUND", notFound({}), "NOT_FOUND");
+    check("응답이 null → NOT_FOUND", notFound(null), "NOT_FOUND");
+    check("변화율이 없으면(null) → changePercent = null", parseFinnhubQuote({ c: 10, d: null, dp: null, pc: 0, t: 0 }).changePercent, null);
+
+    section("예시 10) 시나리오 비교: 10주 × $100 보유, 현재가 $85");
+    const base = { holdQty: 10, holdAvg: 100, currentPrice: 85 };
+    let cmp = compareScenarios(base, [
+      { label: "A", buyPrice: 80, buyQty: 10 },   // $800
+      { label: "B", buyPrice: 70, buyQty: 500 / 70 }, // $500어치
+      { label: "C", buyPrice: 60, buyQty: 1000 / 60 }, // $1000어치
+    ]);
+    check("A: (1000 + 800) ÷ 20 = $90", cmp[0].result.newAvg, 90);
+    check("B: (1000 + 500) ÷ (10 + 7.1429) = $87.5", cmp[1].result.newAvg, 87.5);
+    check("C: (1000 + 1000) ÷ (10 + 16.6667) = $75", cmp[2].result.newAvg, 75);
+    check("C 본전까지 = (75 − 85) ÷ 85 → −11.7647% (이미 수익)", cmp[2].result.breakEvenRate, -11.7647);
+    check("평단 가장 낮은 C에만 표시", cmp.map((r) => r.isBest), [false, false, true]);
+    check("결과에 라벨, 가격, 수량 유지", [cmp[1].label, cmp[1].buyPrice], ["B", 70]);
+
+    cmp = compareScenarios(base, [
+      { label: "A", buyPrice: 80, buyQty: 10 },
+      { label: "B", buyPrice: 0, buyQty: 5 },   // 가격 없음
+      { label: "C", buyPrice: 70, buyQty: 0 },  // 수량 없음
+    ]);
+    check("가격이나 수량이 없는 시나리오 → result null", [cmp[1].result, cmp[2].result], [null, null]);
+    check("계산된 게 하나뿐이면 '최저' 표시 안 함", cmp.map((r) => r.isBest), [false, false, false]);
+
+    cmp = compareScenarios(base, [
+      { label: "A", buyPrice: 80, buyQty: 10 },
+      { label: "B", buyPrice: 80, buyQty: 10 },
+    ]);
+    check("평단이 모두 같으면 '최저' 표시 안 함", cmp.map((r) => r.isBest), [false, false]);
+
+    cmp = compareScenarios(base, [
+      { label: "A", buyPrice: 90, buyQty: 10 },  // 새 평단 95
+      { label: "B", buyPrice: 80, buyQty: 10 },  // 90
+      { label: "C", buyPrice: 70, buyQty: 5 },   // (1000 + 350) ÷ 15 = 90
+    ]);
+    check("최저 평단이 여럿이면 앞의 것(B)만 표시", cmp.map((r) => r.isBest), [false, true, false]);
+
+    cmp = compareScenarios({ holdQty: 0, holdAvg: 0, currentPrice: 50 }, [
+      { label: "A", buyPrice: 40, buyQty: 2 },
+      { label: "B", buyPrice: 45, buyQty: 2 },
+    ]);
+    check("보유 없이 새로 사는 경우도 비교 (평단 = 매수가)", cmp.map((r) => r.result.newAvg), [40, 45]);
+
+    section("예시 9) Finnhub 종목 검색 응답 해석 (가짜 응답)");
+    const found = parseFinnhubSearch({ count: 6, result: [
+      { symbol: "AAPL", description: "APPLE INC", type: "Common Stock" },
+      { symbol: "AAPL.MX", description: "APPLE INC", type: "Common Stock" },
+      { symbol: "BRK.B", description: "BERKSHIRE HATHAWAY INC-CL B", type: "Common Stock" },
+      { symbol: "AAPL", description: "APPLE INC (중복)", type: "Common Stock" },
+      { symbol: "005930.KS", description: "SAMSUNG", type: "Common Stock" },
+      { symbol: "", description: "빈 티커", type: "" },
+    ] });
+    check("미국 티커만 남김 (AAPL, BRK.B)", found.map((s) => s.ticker), ["AAPL", "BRK.B"]);
+    check("이름은 description", found[0].name, "APPLE INC");
+    check("다른 나라 종목(AAPL.MX, 005930.KS) 제외", found.some((s) => s.ticker.includes(".MX") || s.ticker.includes(".KS")), false);
+    check("소문자 티커도 대문자로: tsla → TSLA", parseFinnhubSearch({ result: [{ symbol: "tsla", description: "TESLA" }] })[0].ticker, "TSLA");
+    check("결과 없음 → 빈 목록", parseFinnhubSearch({ count: 0, result: [] }), []);
+    check("응답이 이상하면 → 빈 목록", parseFinnhubSearch(null), []);
+
+    section("예시 8) 숫자 칸 쉼표");
+    check("1080000 → 1,080,000", formatNumberText("1080000"), "1,080,000");
+    check("세 자리 이하는 쉼표 없음: 999", formatNumberText("999"), "999");
+    check("딱 네 자리: 1000 → 1,000", formatNumberText("1000"), "1,000");
+    check("소수점: 1234.5 → 1,234.5 (소수 부분엔 쉼표 없음)", formatNumberText("1234.5678"), "1,234.5678");
+    check("입력 중인 '12.'은 그대로", formatNumberText("12."), "12.");
+    check("입력 중인 '1.50'의 끝 0도 그대로", formatNumberText("1.50"), "1.50");
+    check("앞의 0 지우기: 007 → 7", formatNumberText("007"), "7");
+    check("0.5는 그대로", formatNumberText("0.5"), "0.5");
+    check(".5 → 0.5", formatNumberText(".5"), "0.5");
+    check("문자와 $ 지우기: $1,2a34 → 1,234", formatNumberText("$1,2a34"), "1,234");
+    check("소수점 두 개 → 첫 번째만: 1.2.3 → 1.23", formatNumberText("1.2.3"), "1.23");
+    check("마이너스 기호 지우기: -500 → 500", formatNumberText("-500"), "500");
+    check("빈칸 → 빈칸", formatNumberText(""), "");
+    check("쉼표 글자 → 숫자: 1,080,000 → 1080000", parseNumberText("1,080,000"), 1080000);
+    check("쉼표+소수: 1,343.04 → 1343.04", parseNumberText("1,343.04"), 1343.04);
+    check("숫자 → 입력칸 글자(원화 0자리): 1080000 → 1,080,000", formatNumberForInput(1080000, 0), "1,080,000");
+    check("숫자 → 입력칸 글자(달러 4자리): 74.45763 → 74.4576", formatNumberForInput(74.45763, 4), "74.4576");
+    check("0이면 빈칸", formatNumberForInput(0, 2), "");
+    check("커서: 숫자 4개 뒤 → '1,000'에서 5번 자리(끝)", caretAfterFormat("1,000", 4), 5);
+    check("커서: 숫자 1개 뒤 → '1,000'에서 1번 자리(쉼표 앞)", caretAfterFormat("1,000", 1), 1);
+    check("커서: 숫자 2개 뒤 → '1,000'에서 3번 자리(쉼표 건너뜀)", caretAfterFormat("1,000", 2), 3);
+
+    // ---- 2. 저장 기능 (실제 데이터를 백업했다가 테스트 후 되돌려요) ----
+    const backup = localStorage.getItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+
+    check("처음엔 빈 목록", loadHoldings(), []);
+    check("새 종목 저장 → isNew = true",
+      upsertHolding({ market: "US", ticker: "TSLA", name: "Tesla", qty: 10, avg: 250 }).isNew, true);
+    check("같은 종목 다시 저장 → 덮어쓰기(isNew = false)",
+      upsertHolding({ market: "US", ticker: "TSLA", name: "Tesla", qty: 12.5, avg: 240 }).isNew, false);
+    upsertHolding({ market: "KR", ticker: "005930", name: "삼성전자", qty: 3, avg: 70000 });
+    check("두 종목 저장됨", loadHoldings().length, 2);
+    check("덮어쓴 값(소수점 수량 포함) 확인", [loadHoldings()[0].qty, loadHoldings()[0].avg], [12.5, 240]);
+    deleteHolding("US:TSLA");
+    check("삭제 후 삼성전자만 남음", loadHoldings().map((h) => h.id), ["KR:005930"]);
+    localStorage.setItem(STORAGE_KEY, "{망가진 데이터");
+    check("저장값이 망가져도 앱이 멈추지 않음", loadHoldings(), []);
+
+    // ---- 메모 (6단계) ----
+    localStorage.removeItem(STORAGE_KEY);
+    check("메모 정리: 앞뒤 공백 지우기", normalizeMemo("  80달러 오면 추가 매수 \n"), "80달러 오면 추가 매수");
+    check("메모 정리: 가운데 줄바꿈은 그대로", normalizeMemo("1줄\n2줄"), "1줄\n2줄");
+    check("메모 정리: 500자까지만", normalizeMemo("가".repeat(600)).length, 500);
+    check("메모 정리: 없으면 빈 글자", [normalizeMemo(undefined), normalizeMemo(null)], ["", ""]);
+    upsertHolding({ market: "US", ticker: "TSLA", name: "Tesla", qty: 10, avg: 250, memo: "  실적 발표 후 다시 보기  " });
+    check("메모와 함께 저장 (공백 정리됨)", findHolding("US", "TSLA").memo, "실적 발표 후 다시 보기");
+    upsertHolding({ market: "US", ticker: "TSLA", name: "Tesla", qty: 11, avg: 245, memo: "80달러 오면 추가 매수" });
+    check("다시 저장하면 메모도 새 내용으로", [findHolding("US", "TSLA").memo, findHolding("US", "TSLA").qty], ["80달러 오면 추가 매수", 11]);
+    check("저장 안 된 종목 찾기 → null", findHolding("US", "AAPL"), null);
+    check("시장이 다르면 다른 종목 (KR:TSLA는 없음)", findHolding("KR", "TSLA"), null);
+    // 6단계 전에 저장한 데이터(메모 없음)도 문제없이 읽혀야 해요
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: "US:AAPL", market: "US", ticker: "AAPL", name: "Apple", qty: 1, avg: 190 }]));
+    check("메모 없는 예전 데이터도 읽힘", findHolding("US", "AAPL").qty, 1);
+    check("예전 데이터의 메모는 없음(undefined) → 앱은 h.memo || '' 로 읽어요", findHolding("US", "AAPL").memo || "", "");
+
+    // ---- 즐겨찾기 (7-4) ----
+    const favBackup = localStorage.getItem(FAVORITES_KEY);
+    localStorage.removeItem(FAVORITES_KEY);
+    check("즐겨찾기: 처음엔 빈 목록", loadFavorites(), []);
+    check("즐겨찾기 추가 → true", toggleFavorite("US", { ticker: "TSLA", name: "Tesla", nameKo: "테슬라" }), true);
+    toggleFavorite("US", { ticker: "GME", name: "GAMESTOP CORP-CLASS A" });
+    toggleFavorite("KR", { ticker: "005930", name: "삼성전자" });
+    check("즐겨찾기: 추가한 순서대로", loadFavorites().map((f) => f.id), ["US:TSLA", "US:GME", "KR:005930"]);
+    check("즐겨찾기: 시장별로 꺼내기", loadFavorites("KR").map((f) => f.ticker), ["005930"]);
+    check("즐겨찾기: 한글명도 저장", loadFavorites("US")[0].nameKo, "테슬라");
+    check("즐겨찾기: 한글명이 없으면 저장 안 함", "nameKo" in loadFavorites("US")[1], false);
+    check("즐겨찾기인지 확인", [isFavorite("US", "TSLA"), isFavorite("US", "AAPL"), isFavorite("KR", "TSLA")], [true, false, false]);
+    check("다시 누르면 빠짐 → false", toggleFavorite("US", { ticker: "TSLA", name: "Tesla" }), false);
+    check("빠진 뒤 목록", loadFavorites().map((f) => f.id), ["US:GME", "KR:005930"]);
+    check("즐겨찾기와 내 종목은 따로 저장", findHolding("US", "GME"), null);
+    localStorage.setItem(FAVORITES_KEY, "망가진[");
+    check("즐겨찾기 저장값이 망가져도 빈 목록", [loadFavorites(), isFavorite("US", "GME")], [[], false]);
+    if (favBackup === null) localStorage.removeItem(FAVORITES_KEY);
+    else localStorage.setItem(FAVORITES_KEY, favBackup);
+
+    // 원래 데이터 복구
+    if (backup === null) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, backup);
+
+    document.getElementById("summary").textContent = `결과: ${pass}개 통과, ${fail}개 실패`;
+    document.getElementById("summary").className = fail ? "fail" : "pass";
+  </script>
+</body>
+</html>
