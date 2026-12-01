@@ -739,6 +739,77 @@ async function runFlow() {
   click(marketBtn("US"));
   click(currencyBtn("USD"));
   check("달러로 돌아오면 목록도 달러", savedMeta("TSLA"), "TSLA · 10주 · 평단 $120.00");
+
+  // 지금 저장된 종목: TSLA (10주, $120), NVDA (1주, $190), 005930. 모두 계획 없이 저장됨
+  section("7-10. 추가 매수 계획을 종목별로 저장");
+  const planHint = () => [txt("planHintBuy"), el("planHintBuy").classList.contains("warn")];
+  const scenarioValues = () => scenarioRows().map((r) => [...scenarioInputs(r)].map((i) => i.value));
+  typeSearch("tsla"); pick("TSLA");
+  goPage("buy");
+  check("계획이 비어 있으면 안내 없음", planHint(), ["", false]);
+  type("buyPrice", "80");
+  type("buyAmount", "800");
+  check("저장된 종목의 계획을 고치면 주황 안내", planHint(),
+    ["계획이 바뀌었어요. 내 종목 페이지에서 '내 종목으로 저장'을 눌러야 저장돼요", true]);
+  goPage("scenario");
+  click(el("addScenarioBtn"));
+  type(scenarioInputs(scenarioRows()[0])[0], "70");
+  type(scenarioInputs(scenarioRows()[0])[1], "500");
+  check("시나리오 페이지에도 같은 안내", txt("planHintScenario"), txt("planHintBuy"));
+  goPage("holdings");
+  click(el("saveHoldingBtn"));
+  check("저장 안내에 '계획 포함'", txt("toast"), "저장된 내용을 업데이트했어요 (추가 매수 계획 포함)");
+  check("계획 + 시나리오가 달러로 저장됨", findHolding("US", "TSLA").plan,
+    { mode: "amount", buyPrice: 80, buyAmount: 800, buyQty: 0, scenarios: [{ price: 70, amount: 500, qty: 0 }] });
+  check("저장하면 ✓ 안내", planHint(), ["✓ 내 종목에 저장된 계획이에요", false]);
+
+  typeSearch("nvda"); pick("NVDA");
+  click(el("addScenarioBtn")); click(el("addScenarioBtn"));
+  check("계획 없는 NVDA → 계획 비움, 시나리오 줄은 남음 (+2줄)", [val("buyPrice"), scenarioRows().length], ["", 3]);
+  check("계획 없이 저장된 NVDA는 안내 없음", planHint(), ["", false]);
+  typeSearch("tsla"); pick("TSLA");
+  check("TSLA로 돌아오면 저장된 계획", [val("buyPrice"), val("buyAmount")], ["80", "800"]);
+  check("시나리오도 저장된 대로 (3줄 → 1줄)", scenarioValues(), [["70", "500", ""]]);
+  check("시나리오 라벨은 B", scenarioRows()[0].querySelector(".scenario-label").textContent, "B");
+  check("불러왔다는 안내에 계획도", txt("toast"), "저장된 TSLA 보유 현황과 추가 매수 계획을 불러왔어요");
+  check("불러올 때 시나리오 칸으로 커서가 가지 않음 (휴대폰 키보드)", el("scenarioList").contains(document.activeElement), false);
+  check("불러온 계획으로 비교 카드 (A, B)",
+    [...document.querySelectorAll("#compareGrid .compare-title")].map((t) => t.textContent), ["추가 매수 안 함", "A", "B"]);
+  check("불러온 직후는 ✓ 안내", planHint(), ["✓ 내 종목에 저장된 계획이에요", false]);
+
+  // 수량으로 입력한 계획
+  click(modeBtn("qty"));
+  type("buyQty", "4");
+  click(el("saveHoldingBtn"));
+  typeSearch("nvda"); pick("NVDA");
+  click(modeBtn("amount"));
+  typeSearch("tsla"); pick("TSLA");
+  check("'수량으로' 방식도 돌아옴", [modeBtn("qty").classList.contains("active"), val("buyQty")], [true, "4"]);
+  check("수량 방식이면 시나리오도 수량 칸", isHidden(scenarioInputs(scenarioRows()[0])[2].closest(".scenario-field")), false);
+
+  // 내 종목 목록에서 불러오기
+  typeSearch("nvda"); pick("NVDA");
+  const tslaRow = [...document.querySelectorAll("#savedList .saved-item")].find((li) => li.textContent.includes("TSLA"));
+  click(tslaRow.querySelector(".saved-info"));
+  check("목록에서 불러와도 계획", [val("buyPrice"), val("buyQty"), scenarioRows().length], ["80", "4", 1]);
+  click(currencyBtn("KRW"));
+  check("원화로 보면 계획도 원화 (80 × 1,350)", val("buyPrice"), "108,000");
+  check("원화로 봐도 저장된 계획과 같음 (✓)", planHint()[0], "✓ 내 종목에 저장된 계획이에요");
+  click(currencyBtn("USD"));
+  click(modeBtn("amount"));
+  check("방식만 바꿔도 '바뀜' 안내", planHint()[1], true);
+  click(modeBtn("qty"));
+
+  // 저장 안 된 종목
+  typeSearch("aapl"); pick("AAPL");
+  check("저장 안 된 AAPL → 계획 비움", [val("buyPrice"), val("buyQty")], ["", ""]);
+  type("buyPrice", "150");
+  check("저장 안 된 종목에 계획을 쓰면 저장 안내", planHint(),
+    ["'내 종목'에 저장하면 이 계획(시나리오 포함)도 함께 저장돼요", false]);
+  goPage("buy");
+  check("계획 안내가 있어도 가로 넘침 없음", noOverflow(), true);
+  click(scenarioRows()[0].querySelector(".scenario-delete"));
+  click(modeBtn("amount"));
   typeSearch("tsla"); pick("TSLA"); // 다음 단계(시세 버튼)를 위해 종목을 골라 둬요
 
   section("7-5. 페이지를 옮겨도 값 유지 + 설정으로 이동");

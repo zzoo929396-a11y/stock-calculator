@@ -35,6 +35,56 @@ function normalizeMemo(text) {
   return String(text ?? "").trim().slice(0, MEMO_MAX_LENGTH);
 }
 
+// ---------------------------------------------------------
+// 추가 매수 계획 + 시나리오 (7-10)
+// 내 종목에 저장할 때 holding.plan으로 함께 저장해요. 금액은 진짜 값(미국 = 달러)이에요.
+// plan 예: { mode: "amount", buyPrice: 80, buyAmount: 800, buyQty: 0,
+//            scenarios: [{ price: 70, amount: 500, qty: 0 }] }
+// 7-10 전에 저장한 종목에는 plan이 없어요. 읽을 때는 h.plan || null 로 읽어요.
+// ---------------------------------------------------------
+
+const PLAN_MAX_SCENARIOS = 4; // 시나리오 B~E
+
+/** 계획 안의 숫자 하나 정리: 0보다 큰 숫자만, 아니면 0 */
+function planNumber(n) {
+  n = Number(n);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** 수량 정리: 화면처럼 소수점 4자리까지 (저장한 값과 화면 값이 달라서 "바뀜"으로 보이지 않게) */
+function planQty(n) {
+  return Math.round(planNumber(n) * 10000) / 10000;
+}
+
+/**
+ * 계획 정리
+ *  - 방식(mode)은 "amount" 또는 "qty"만 (아니면 "amount")
+ *  - 숫자는 0보다 큰 값만 남기고, 아니면 0
+ *  - 값이 하나도 없는 시나리오는 빼요. 시나리오는 최대 4개
+ *  - 계획 전체에 값이 하나도 없으면 null (저장할 게 없어요)
+ */
+function normalizePlan(plan) {
+  if (!plan || typeof plan !== "object") return null;
+  const scenarios = (Array.isArray(plan.scenarios) ? plan.scenarios : [])
+    .map((s) => ({ price: planNumber(s?.price), amount: planNumber(s?.amount), qty: planQty(s?.qty) }))
+    .filter((s) => s.price > 0 || s.amount > 0 || s.qty > 0)
+    .slice(0, PLAN_MAX_SCENARIOS);
+  const result = {
+    mode: plan.mode === "qty" ? "qty" : "amount",
+    buyPrice: planNumber(plan.buyPrice),
+    buyAmount: planNumber(plan.buyAmount),
+    buyQty: planQty(plan.buyQty),
+    scenarios,
+  };
+  const empty = !result.buyPrice && !result.buyAmount && !result.buyQty && scenarios.length === 0;
+  return empty ? null : result;
+}
+
+/** 두 계획이 같은지 (정리한 뒤 비교). 둘 다 비어 있어도 같아요 */
+function samePlan(a, b) {
+  return JSON.stringify(normalizePlan(a)) === JSON.stringify(normalizePlan(b));
+}
+
 /** 종목 id 만들기: "US:TSLA", "KR:005930" */
 function holdingId(market, ticker) {
   return `${market}:${ticker}`;
@@ -54,7 +104,7 @@ function findHolding(market, ticker) {
 function upsertHolding(holding) {
   const list = loadHoldings();
   const id = holdingId(holding.market, holding.ticker);
-  const item = { ...holding, memo: normalizeMemo(holding.memo), id, savedAt: Date.now() };
+  const item = { ...holding, memo: normalizeMemo(holding.memo), plan: normalizePlan(holding.plan), id, savedAt: Date.now() };
 
   const index = list.findIndex((h) => h.id === id);
   if (index >= 0) list[index] = item; // 이미 있으면 교체

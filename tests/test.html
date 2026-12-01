@@ -276,6 +276,30 @@
     if (favBackup === null) localStorage.removeItem(FAVORITES_KEY);
     else localStorage.setItem(FAVORITES_KEY, favBackup);
 
+    // ---- 추가 매수 계획 저장 (7-10) ----
+    const plan1 = { mode: "amount", buyPrice: 80, buyAmount: 800, buyQty: 0,
+                    scenarios: [{ price: 70, amount: 500, qty: 0 }, { price: 0, amount: 0, qty: 0 }] };
+    check("계획 정리: 빈 시나리오는 빼요", normalizePlan(plan1).scenarios, [{ price: 70, amount: 500, qty: 0 }]);
+    check("계획 정리: 값이 하나도 없으면 null",
+      normalizePlan({ mode: "qty", buyPrice: 0, buyAmount: 0, buyQty: 0, scenarios: [{ price: 0, amount: 0, qty: 0 }] }), null);
+    check("계획 정리: 없거나 이상하면 null", [normalizePlan(undefined), normalizePlan(null), normalizePlan("80")], [null, null, null]);
+    check("계획 정리: 이상한 방식은 '금액으로'", normalizePlan({ mode: "abc", buyPrice: 80 }).mode, "amount");
+    check("계획 정리: 음수·글자·NaN은 0", normalizePlan({ buyPrice: -5, buyAmount: "abc", buyQty: NaN, scenarios: [{ price: 70 }] }),
+      { mode: "amount", buyPrice: 0, buyAmount: 0, buyQty: 0, scenarios: [{ price: 70, amount: 0, qty: 0 }] });
+    check("계획 정리: 수량은 소수점 4자리까지", normalizePlan({ buyQty: 1.234567 }).buyQty, 1.2346);
+    check("계획 정리: 시나리오는 최대 4개",
+      normalizePlan({ scenarios: [1, 2, 3, 4, 5].map((p) => ({ price: p })) }).scenarios.map((s) => s.price), [1, 2, 3, 4]);
+    check("같은 계획인지: 빈 시나리오 차이는 같음", samePlan(plan1, { ...plan1, scenarios: [plan1.scenarios[0]] }), true);
+    check("같은 계획인지: 가격이 다르면 다름", samePlan(plan1, { ...plan1, buyPrice: 75 }), false);
+    check("같은 계획인지: 둘 다 비었으면 같음", samePlan(null, { buyPrice: 0 }), true);
+    localStorage.removeItem(STORAGE_KEY);
+    upsertHolding({ market: "US", ticker: "TSLA", name: "Tesla", qty: 10, avg: 250, plan: plan1 });
+    check("계획과 함께 저장 (정리된 모양)", findHolding("US", "TSLA").plan, normalizePlan(plan1));
+    upsertHolding({ market: "US", ticker: "TSLA", name: "Tesla", qty: 10, avg: 250, plan: { buyPrice: 0 } });
+    check("빈 계획으로 다시 저장하면 계획 없음(null)", findHolding("US", "TSLA").plan, null);
+    upsertHolding({ market: "US", ticker: "NVDA", name: "NVIDIA", qty: 1, avg: 190 });
+    check("계획 없이 저장해도 괜찮음 (null)", findHolding("US", "NVDA").plan, null);
+
     // 원래 데이터 복구
     if (backup === null) localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, backup);

@@ -471,9 +471,70 @@ function syncFormForStock(stock) {
   if (saved) {
     setNumberInput($("holdQty"), saved.qty, 4);
     setMoney("holdAvg", saved.avg);
-    showToast(`저장된 ${favLabel(state.market, stock)} 보유 현황을 불러왔어요`);
+    const withPlan = applySavedPlan(saved); // 저장된 추가 매수 계획 + 시나리오 (7-10)
+    showToast(`저장된 ${favLabel(state.market, stock)} 보유 현황${withPlan ? "과 추가 매수 계획" : ""}을 불러왔어요`);
   }
   formTicker = stock.ticker;
+}
+
+// ---------------------------------------------------------
+// 2-3. 추가 매수 계획 저장 (7-10)
+// '내 종목으로 저장'을 누르면 보유 현황, 메모와 함께 holding.plan으로 저장해요.
+// 저장된 종목을 고르면 계획과 시나리오 B~E를 다시 채워요.
+// ---------------------------------------------------------
+
+/** 지금 화면의 계획 (금액은 진짜 값). 정리는 storage.js의 normalizePlan이 해요 */
+function readPlanFromForm() {
+  return {
+    mode: state.buyMode,
+    buyPrice: getMoney("buyPrice"),
+    buyAmount: getMoney("buyAmount"),
+    buyQty: toNumber($("buyQty").value),
+    scenarios: readScenarioValues(), // scenario.js
+  };
+}
+
+/**
+ * 저장된 계획을 화면에 채워요. 계획이 있었으면 true
+ * 계획이 없는 종목(계획 없이 저장, 7-10 전에 저장)은 아무것도 바꾸지 않아요.
+ */
+function applySavedPlan(saved) {
+  const plan = normalizePlan(saved && saved.plan); // storage.js
+  if (!plan) return false;
+  setBuyMode(plan.mode);
+  setMoney("buyPrice", plan.buyPrice);
+  setMoney("buyAmount", plan.buyAmount);
+  setNumberInput($("buyQty"), plan.buyQty, 4);
+  setScenarioValues(plan.scenarios); // scenario.js: 시나리오 줄을 저장된 대로 다시 만들어요
+  update();
+  return true;
+}
+
+/**
+ * 추가 매수·시나리오 페이지의 계획 안내
+ *  - 저장된 종목 + 계획이 저장된 것과 다름 → 주황: 저장해야 반영돼요
+ *  - 저장된 종목 + 같음 + 계획 있음 → ✓ 저장된 계획
+ *  - 저장 안 된 종목 + 계획 있음 → 내 종목으로 저장하면 계획도 저장돼요
+ *  - 계획이 비어 있으면 → 안내 없음
+ */
+function updatePlanHint() {
+  const stock = getCurrentStock();
+  const saved = stock ? findHolding(state.market, stock.ticker) : null;
+  const plan = normalizePlan(readPlanFromForm());
+  let text = "";
+  let warn = false;
+  if (saved && !samePlan(plan, saved.plan)) {
+    text = "계획이 바뀌었어요. 내 종목 페이지에서 '내 종목으로 저장'을 눌러야 저장돼요";
+    warn = true;
+  } else if (saved && plan) {
+    text = "✓ 내 종목에 저장된 계획이에요";
+  } else if (plan) {
+    text = "'내 종목'에 저장하면 이 계획(시나리오 포함)도 함께 저장돼요";
+  }
+  document.querySelectorAll(".plan-hint").forEach((el) => {
+    el.textContent = text;
+    el.classList.toggle("warn", warn);
+  });
 }
 
 function setSelectedStock(stock) {
@@ -826,6 +887,7 @@ function update() {
   updateBuyHint();
   renderResults();
   renderComparison(); // scenario.js: 시나리오 비교 카드
+  updatePlanHint();   // 계획 저장 상태 (7-10)
 }
 
 // ---------------------------------------------------------
@@ -841,18 +903,21 @@ function saveCurrentHolding() {
   if (qty <= 0) return showToast("보유 수량을 입력해 주세요");
   if (avg <= 0) return showToast("평균 매입 단가를 입력해 주세요");
 
-  const { isNew } = upsertHolding({
+  const { item, isNew } = upsertHolding({
     market: state.market,
     ticker: stock.ticker,
     name: stockDisplayName(stock),
     qty,
     avg,
     memo: $("holdMemo").value, // 앞뒤 공백 정리는 storage.js가 해요
+    plan: readPlanFromForm(),  // 추가 매수 계획 + 시나리오 (7-10). 비어 있으면 storage.js가 null로
   });
 
   renderSavedList();
   setMemo(normalizeMemo($("holdMemo").value), true); // 저장된 모양(공백 정리)으로 맞추고 "바뀜" 안내 끄기. 이제 저장된 메모예요
-  showToast(isNew ? "내 종목에 저장했어요" : "저장된 내용을 업데이트했어요");
+  updatePlanHint();
+  const planText = item.plan ? " (추가 매수 계획 포함)" : "";
+  showToast((isNew ? "내 종목에 저장했어요" : "저장된 내용을 업데이트했어요") + planText);
 }
 
 /**
@@ -881,6 +946,7 @@ function loadHoldingToForm(h) {
 
   setNumberInput($("holdQty"), h.qty, 4);
   setMoney("holdAvg", h.avg); // 저장된 값은 진짜 값(미국 = 달러)
+  applySavedPlan(h);          // 저장된 추가 매수 계획 + 시나리오 (7-10)
   formTicker = h.ticker;      // 입력칸은 이제 이 종목 것
   update();
   showToast(`${h.name} 불러왔어요`);
@@ -997,7 +1063,7 @@ MONEY_FIELDS.forEach((id) => {
 
 $("saveHoldingBtn").addEventListener("click", saveCurrentHolding);
 $("favToggle").addEventListener("click", toggleCurrentFavorite);
-$("addScenarioBtn").addEventListener("click", addScenario); // scenario.js
+$("addScenarioBtn").addEventListener("click", () => addScenario()); // scenario.js
 $("holdMemo").addEventListener("input", () => {
   memoFromSaved = false; // 직접 고친 메모는 "내가 쓴 메모"로 봐요
   updateMemoHint();

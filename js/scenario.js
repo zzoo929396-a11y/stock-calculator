@@ -22,8 +22,13 @@ function scenarioFieldId(sc, field) {
 // 시나리오 추가 / 삭제
 // ---------------------------------------------------------
 
-function addScenario() {
-  if (scenarios.length >= SCENARIO_LABELS.length) return;
+/**
+ * 시나리오 한 줄 추가. 추가한 시나리오를 돌려줘요 (꽉 찼으면 null)
+ * focus: 새 줄의 가격 칸으로 커서 옮기기. 저장된 계획을 불러올 때는 false
+ *        (휴대폰에서 키보드가 갑자기 올라오지 않게)
+ */
+function addScenario({ focus = true } = {}) {
+  if (scenarios.length >= SCENARIO_LABELS.length) return null;
 
   const sc = { id: ++scenarioSeq };
   scenarios.push(sc);
@@ -39,7 +44,29 @@ function addScenario() {
   renderMoneyFields();     // 새 줄의 단위($/원) 맞추기
   updateScenarioModes();   // 금액으로/수량으로 입력에 맞게 칸 보이기
   relabelScenarios();
-  $(scenarioFieldId(sc, "Price")).focus();
+  if (focus) $(scenarioFieldId(sc, "Price")).focus();
+  update();
+  return sc;
+}
+
+/** 시나리오 값 읽기 (저장용). 금액은 진짜 값(미국 = 달러) */
+function readScenarioValues() {
+  return scenarios.map((sc) => ({
+    price: getMoney(scenarioFieldId(sc, "Price")),
+    amount: getMoney(scenarioFieldId(sc, "Amount")),
+    qty: toNumber($(scenarioFieldId(sc, "Qty")).value),
+  }));
+}
+
+/** 시나리오를 모두 지우고 list대로 다시 만들어요 (저장된 계획 불러오기, 7-10) */
+function setScenarioValues(list) {
+  [...scenarios].forEach(removeScenario);
+  list.slice(0, SCENARIO_LABELS.length).forEach((v) => {
+    const sc = addScenario({ focus: false });
+    setMoney(scenarioFieldId(sc, "Price"), v.price);
+    setMoney(scenarioFieldId(sc, "Amount"), v.amount);
+    setNumberInput($(scenarioFieldId(sc, "Qty")), v.qty, 4);
+  });
   update();
 }
 
