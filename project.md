@@ -65,7 +65,15 @@ stock-calculator/
 │   ├── numinput.js   숫자 입력칸에 쉼표(1,080,000) 자동으로 넣기
 │   ├── scenario.js   여러 추가 매수 시나리오 입력 + 비교 카드 그리기 (5단계)
 │   ├── nav.js        페이지 이동 (메뉴, data-go 버튼) (7-5)
-│   └── app.js        입력과 결과를 화면에 연결하는 "연결 담당" (시장/통화 전환, 종목 고르기, 시세, 메모, 즐겨찾기 화면, 저장 목록, 요약 줄)
+│   │   ─ 아래는 화면 기능 (예전 app.js 하나를 7단계 마무리에서 나눴어요) ─
+│   ├── common.js     공통 도구: 앱 상태(state), $(id), 숫자·금액 표시(displayMoney 등), 토스트
+│   ├── money.js      적용 환율, 금액 입력칸의 진짜 값(getMoney/setMoney, 달러), 달러/원화 표시 전환
+│   ├── quote.js      미국 주식 시세 불러오기(늦은 응답 버리기), 설정의 API 키 저장
+│   ├── select.js     종목 고르기(chooseStock), 입력칸 정리(formTicker), 추가 매수 계획 저장(7-10), 메모
+│   ├── favorites.js  즐겨찾기 ☆ 버튼, 버튼 줄, 편집 ◀ ▶ ✕ (7-4, 7-12)
+│   ├── results.js    추가 매수 방식, 결과 카드, 미리보기, 상단 요약 줄, update()
+│   ├── holdings.js   내 종목 저장 / 불러오기 / 삭제, 목록 그리기
+│   └── app.js        시작 담당: 시장 선택(setMarket), 이벤트 연결, 처음 화면 준비. 맨 마지막에 불러요
 └── tests/
     ├── test.html     브라우저로 열면 자동 실행되는 단위 테스트 (152개, 순수 함수)
     ├── flow.html     통합 테스트 (7-1): 앱을 PC 폭(1100px)과 휴대폰 폭(375px)으로 차례로 열어서 결과를 모아 보여줘요
@@ -75,11 +83,14 @@ stock-calculator/
 ※ 2026-11-27 크게 바뀐 파일: index.html(페이지 구조), style.css(메뉴·요약 줄·즐겨찾기), app.js, storage.js(즐겨찾기), tests/test.html(즐겨찾기 테스트)
 ```
 
-⚠️ `index.html`의 `<script>` 순서가 중요해요. 순서는 **stocks → search → calc → storage → api → numinput → scenario → nav → (테스트 연결) → app**이에요. 뒤 파일이 앞 파일의 함수를 사용하기 때문이에요.
+⚠️ `index.html`의 `<script>` 순서가 중요해요. 순서는 **stocks → search → calc → storage → api → numinput → scenario → nav → common → money → quote → select → favorites → results → holdings → (테스트 연결) → app**이에요.
+
+- common~holdings는 함수와 변수를 **만들기만** 해요. 서로의 함수를 함수 안에서만 불러서, 이 7개끼리는 순서가 바뀌어도 동작해요. 실제 실행(이벤트 연결, 처음 화면 준비)은 모두 맨 마지막 `app.js`가 해요.
+- 새 기능을 넣을 때 파일 맨 바깥에서 바로 실행되는 코드(예: `addEventListener`)는 `app.js`의 "5. 이벤트 연결"에 넣어요.
 
 - "(테스트 연결)"은 주소 끝이 `#flowtest`일 때만 `tests/flow.js`를 불러오는 짧은 코드예요. 평소에는 아무 일도 하지 않아요. app.js보다 먼저 불러야 인터넷 함수를 가짜로 바꿀 수 있어요.
 
-- `scenario.js`는 `app.js`보다 먼저 불리지만, `app.js`의 함수는 함수 안에서만 써서 괜찮아요. 함수가 실제로 실행될 때는 `app.js`도 이미 불려 있어요.
+- `scenario.js`는 화면 기능 파일보다 먼저 불리지만, 그 함수들을 함수 안에서만 써서 괜찮아요. 함수가 실제로 실행될 때는 모든 파일이 이미 불려 있어요.
 - `tests/test.html`이 불러오는 파일: stocks, search, storage, calc, api, numinput. 순수 함수만 테스트해요.
 
 ### 화면 구성 (`index.html`, 7-5부터 페이지 5개)
