@@ -165,3 +165,33 @@ function toggleFavorite(market, stock) {
   localStorage.setItem(FAVORITES_KEY, JSON.stringify(list));
   return index < 0;
 }
+
+/** 즐겨찾기에서 빼기 (7-12). 돌려주는 값: 뺐으면 true, 원래 없었으면 false */
+function removeFavorite(market, ticker) {
+  const list = loadFavorites();
+  const id = holdingId(market, ticker);
+  const index = list.findIndex((f) => f.id === id);
+  if (index < 0) return false;
+  list.splice(index, 1);
+  localStorage.setItem(FAVORITES_KEY, JSON.stringify(list));
+  return true;
+}
+
+/**
+ * 즐겨찾기 순서 바꾸기 (7-12). step: -1이면 앞으로(◀), +1이면 뒤로(▶)
+ * 미국과 한국이 한 목록에 섞여 있어서, **같은 시장 안에서** 바로 옆 종목과 자리를 바꿔요.
+ * 돌려주는 값: 옮겼으면 true, 맨 앞/맨 뒤라서 못 옮기면 false
+ */
+function moveFavorite(market, ticker, step) {
+  const list = loadFavorites();
+  const id = holdingId(market, ticker);
+  // 같은 시장 즐겨찾기들이 전체 목록의 몇 번째에 있는지
+  const positions = list.map((f, i) => (f.market === market ? i : -1)).filter((i) => i >= 0);
+  const k = positions.findIndex((i) => list[i].id === id);
+  const target = k + step;
+  if (k < 0 || target < 0 || target >= positions.length) return false;
+  const a = positions[k], b = positions[target];
+  [list[a], list[b]] = [list[b], list[a]];
+  localStorage.setItem(FAVORITES_KEY, JSON.stringify(list));
+  return true;
+}

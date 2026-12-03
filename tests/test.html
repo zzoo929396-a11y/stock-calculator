@@ -273,6 +273,26 @@
     check("즐겨찾기와 내 종목은 따로 저장", findHolding("US", "GME"), null);
     localStorage.setItem(FAVORITES_KEY, "망가진[");
     check("즐겨찾기 저장값이 망가져도 빈 목록", [loadFavorites(), isFavorite("US", "GME")], [[], false]);
+
+    // ---- 즐겨찾기 빼기·순서 바꾸기 (7-12) ----
+    // 미국과 한국이 섞인 목록: TSLA, 삼성전자, NVDA, AAPL
+    localStorage.removeItem(FAVORITES_KEY);
+    toggleFavorite("US", { ticker: "TSLA", name: "Tesla" });
+    toggleFavorite("KR", { ticker: "005930", name: "삼성전자" });
+    toggleFavorite("US", { ticker: "NVDA", name: "NVIDIA" });
+    toggleFavorite("US", { ticker: "AAPL", name: "Apple" });
+    const favIds = () => loadFavorites().map((f) => f.id);
+    check("뒤로(▶): 같은 시장의 다음 종목과 자리 바꿈 (한국은 그 자리 그대로)", [moveFavorite("US", "TSLA", 1), favIds()],
+      [true, ["US:NVDA", "KR:005930", "US:TSLA", "US:AAPL"]]);
+    check("앞으로(◀)", [moveFavorite("US", "AAPL", -1), loadFavorites("US").map((f) => f.ticker)], [true, ["NVDA", "AAPL", "TSLA"]]);
+    check("맨 앞에서 ◀ → 안 옮김(false)", [moveFavorite("US", "NVDA", -1), loadFavorites("US")[0].ticker], [false, "NVDA"]);
+    check("맨 뒤에서 ▶ → 안 옮김(false)", moveFavorite("US", "TSLA", 1), false);
+    check("한국 종목 하나뿐이면 못 옮김", [moveFavorite("KR", "005930", 1), moveFavorite("KR", "005930", -1)], [false, false]);
+    check("없는 종목은 못 옮김", moveFavorite("US", "GME", 1), false);
+    check("빼기 → true", [removeFavorite("US", "AAPL"), favIds()], [true, ["US:NVDA", "KR:005930", "US:TSLA"]]);
+    check("없는 종목 빼기 → false, 목록 그대로", [removeFavorite("US", "AAPL"), favIds().length], [false, 3]);
+    check("다른 시장의 같은 티커는 안 빠짐", removeFavorite("KR", "TSLA"), false);
+
     if (favBackup === null) localStorage.removeItem(FAVORITES_KEY);
     else localStorage.setItem(FAVORITES_KEY, favBackup);
 

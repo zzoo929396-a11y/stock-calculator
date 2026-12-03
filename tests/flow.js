@@ -620,6 +620,57 @@ async function runFlow() {
   check("내 종목 목록과는 따로 (그대로 2개)", txt("savedCount"), "2");
   check("즐겨찾기가 있어도 가로 넘침 없음", noOverflow(), true);
 
+  section("7-12. 즐겨찾기 편집 (◀ ▶ ✕)");
+  // 지금: 미국 NVDA를 고른 상태(즐겨찾기 아님), 즐겨찾기 미국 TSLA, GME / 한국 삼성전자
+  const editBtn = () => el("favEditBtn");
+  const editNames = () => [...document.querySelectorAll("#favChips .fav-edit-name")].map((n) => n.textContent);
+  const editItem = (name) => [...document.querySelectorAll("#favChips .fav-edit-item")]
+    .find((i) => i.querySelector(".fav-edit-name").textContent === name);
+  const editBtnOf = (name, cls) => editItem(name).querySelector("." + cls);
+  check("즐겨찾기 줄 끝에 '✎ 편집' 버튼", txt("favEditBtn"), "✎ 편집");
+  click(el("favToggle")); // NVDA 다시 추가 → TSLA, GME, NVDA
+  click(editBtn());
+  check("편집을 누르면 ◀ 이름 ▶ ✕ 모양", [editNames(), chipNames()], [["TSLA", "GME", "NVDA"], []]);
+  check("편집 버튼은 '완료'", [txt("favEditBtn"), el("favChips").classList.contains("editing")], ["완료", true]);
+  check("맨 앞 ◀, 맨 뒤 ▶는 못 누름",
+    [editBtnOf("TSLA", "fav-move-prev").disabled, editBtnOf("TSLA", "fav-move-next").disabled,
+     editBtnOf("NVDA", "fav-move-prev").disabled, editBtnOf("NVDA", "fav-move-next").disabled],
+    [true, false, false, true]);
+  check("편집 중에도 가로 넘침 없음", noOverflow(), true);
+
+  click(editBtnOf("TSLA", "fav-move-next"));
+  check("TSLA ▶ → GME, TSLA, NVDA", editNames(), ["GME", "TSLA", "NVDA"]);
+  check("옮긴 뒤에도 같은 ▶ 버튼에 포커스 (계속 누를 수 있게)",
+    [document.activeElement.dataset.ticker, document.activeElement.classList.contains("fav-move-next")], ["TSLA", true]);
+  check("저장 순서도 바뀜, 한국은 제자리", loadFavorites().map((f) => f.id), ["US:GME", "US:TSLA", "KR:005930", "US:NVDA"]);
+  click(editBtnOf("NVDA", "fav-move-prev"));
+  check("NVDA ◀ → GME, NVDA, TSLA", editNames(), ["GME", "NVDA", "TSLA"]);
+
+  const searchBefore = val("stockSearch");
+  click(editItem("GME").querySelector(".fav-edit-name"));
+  check("편집 중에 이름을 눌러도 종목이 바뀌지 않음", val("stockSearch"), searchBefore);
+
+  click(editBtnOf("NVDA", "fav-remove"));
+  check("✕ → 빠짐, 편집은 계속", [editNames(), txt("favEditBtn")], [["GME", "TSLA"], "완료"]);
+  check("빼기 토스트", txt("toast"), "NVDA 즐겨찾기에서 뺐어요");
+  check("고른 종목(NVDA)의 ★도 ☆로", txt("favToggle"), "☆");
+  click(editBtnOf("TSLA", "fav-move-prev")); // 원래 순서(TSLA, GME)로 되돌려요
+  click(editBtn());
+  check("완료 → 원래 버튼 줄, 바뀐 순서 그대로", [chipNames(), editNames(), txt("favEditBtn")], [["TSLA", "GME"], [], "✎ 편집"]);
+  check("완료 후 버튼을 누르면 다시 종목 고르기", (click(chip("GME")), val("stockSearch")), "GME");
+
+  // 마지막 하나를 빼면 줄이 사라지고 편집도 끝나요 (한국에서 확인)
+  click(marketBtn("KR"));
+  click(chip("삼성전자"));
+  click(editBtn());
+  click(editBtnOf("삼성전자", "fav-remove"));
+  check("다 빼면 즐겨찾기 줄 숨김", isHidden(el("favChips")), true);
+  click(el("favToggle")); // 삼성전자 다시 추가
+  check("다시 추가하면 편집이 아닌 보통 버튼 줄", [chipNames(), txt("favEditBtn")], [["삼성전자"], "✎ 편집"]);
+  click(marketBtn("US"));
+  check("저장: 미국 2 + 한국 1 (7-4 끝과 같음)", loadFavorites().map((f) => f.id), ["US:TSLA", "US:GME", "KR:005930"]);
+  typeSearch("nvda"); pick("NVDA"); // 7-4 끝과 같은 상태로
+
   // 지금 저장된 종목: TSLA (10주, 평단 $120), NVDA (1주, 평단 $190)
   section("7-5+. 다른 종목을 고르면 보유 현황 바꾸기");
   goPage("holdings");

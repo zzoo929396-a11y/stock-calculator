@@ -691,6 +691,70 @@ body {
   color: var(--blue);
 }
 
+/* 즐겨찾기 편집 (7-12): 줄 끝의 "✎ 편집" / "완료" 버튼 */
+.fav-edit-btn {
+  padding: 5px 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-weak);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fav-edit-btn:hover {
+  background: var(--bg);
+}
+
+.fav-chips.editing .fav-edit-btn {   /* 편집 중이면 "완료"를 파랗게 */
+  color: var(--blue);
+}
+
+/* 편집 중 버튼 하나: ◀ 이름 ▶ ✕ */
+.fav-edit-item {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1.5px dashed var(--line);
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.fav-edit-name {
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fav-move,
+.fav-remove {
+  flex-shrink: 0;
+  width: 32px;             /* 손가락으로 누르기 쉬운 크기 */
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-weak);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.fav-move:hover:not(:disabled),
+.fav-remove:hover {
+  background: var(--bg);
+}
+
+.fav-move:disabled {       /* 맨 앞의 ◀, 맨 뒤의 ▶ */
+  opacity: 0.25;
+  cursor: default;
+}
+
 /* =========================================================
    11. 저장 버튼 / 내 종목 목록
    ========================================================= */
