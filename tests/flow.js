@@ -906,6 +906,23 @@ async function runFlow() {
   type("holdAvg", "10.01"); // −$0.03는 그대로 보여요
   check("−$0.03은 그대로 -$0.03, 파랑", [txt("profitAmount"), el("profitAmount").classList.contains("loss")], ["-$0.03", true]);
 
+  section("7단계 마무리. 설정의 앱 정보 카드");
+  goPage("settings");
+  const aboutLinks = () => [...el("aboutCard").querySelectorAll(".link-btn")];
+  check("설정 페이지에 앱 정보 카드", [isHidden(el("aboutCard")), txt("aboutCard").startsWith("앱 정보")], [false, true]);
+  check("사용 순서 5단계, 페이지 버튼 5개",
+    [el("aboutCard").querySelectorAll(".guide-steps li").length, aboutLinks().map((b) => b.dataset.go)],
+    [5, ["holdings", "buy", "home", "scenario", "holdings"]]);
+  check("계산 공식 3개", [...el("aboutCard").querySelectorAll("dt")].map((d) => d.textContent),
+    ["새 평단", "수익률", "본전까지 필요한 상승률"]);
+  check("투자 유의 문구", txt("aboutCard").includes("투자 권유가 아니에요"), true);
+  check("앱 정보가 있어도 가로 넘침 없음", noOverflow(), true);
+  click(aboutLinks()[3]);
+  check("'시나리오' 글자 버튼 → 시나리오 페이지", [visiblePages(), navItem("scenario").classList.contains("active")], [["scenario"], true]);
+  goPage("settings");
+  click(aboutLinks()[0]);
+  check("'내 종목' 글자 버튼 → 내 종목 페이지", visiblePages(), ["holdings"]);
+
   section("8. 마지막 확인");
   check("끝까지 가로 넘침 없음", noOverflow(), true);
 }

@@ -253,6 +253,7 @@ body {
   color: var(--text-sub);
   font-size: 15px;
   line-height: 1.8;
+  word-break: keep-all;    /* "입|력해요"처럼 단어 중간에서 줄바꿈하지 않게 */
 }
 
 .guide-steps strong {
@@ -268,6 +269,78 @@ body {
 
 .guide-buttons .btn-secondary {
   padding: 10px 16px;
+}
+
+/* ---- 설정: 앱 정보 카드 (7단계 마무리) ---- */
+.about-title {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.about .card-title + .about-title {
+  margin-top: 0;
+}
+
+/* 글 사이에 들어간 페이지 이동 버튼: 파란 글자처럼 보여요 */
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.about-list {
+  padding-left: 20px;
+  color: var(--text-sub);
+  font-size: 14px;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+.about-list li + li {
+  margin-top: 4px;
+}
+
+.about-list strong {
+  color: var(--text);
+}
+
+.about-formulas {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--input-bg);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.about-formulas dt {
+  font-weight: 700;
+}
+
+.about-formulas dd {
+  margin-bottom: 8px;
+  color: var(--text-sub);
+  word-break: keep-all;
+}
+
+.about-formulas dd:last-child {
+  margin-bottom: 0;
+}
+
+.about-notice {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--text-weak);
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: keep-all;
 }
 
 /* ---- 추가 매수: 결과 미리보기 ---- */
