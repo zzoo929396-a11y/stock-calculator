@@ -829,6 +829,32 @@ async function runFlow() {
     check(`'${name}' 페이지 가로 넘침 없음`, noOverflow(), true);
   }
 
+  section("7-11. 아주 작은 손익은 -$0.00 대신 $0.00");
+  goPage("holdings");
+  await waitFor(() => !el("fetchPriceBtn").disabled);
+  type("buyPrice", ""); // 앞에서 불러온 TSLA 계획을 비워서 보유분만 계산해요
+  type("buyAmount", "");
+  type("buyQty", "");
+  type("currentPrice", "10");
+  type("holdQty", "3");
+  type("holdAvg", "10.001"); // 평가 손익 = 30 − 30.003 = −$0.003
+  check("−$0.003 → $0.00 (부호 없음)", txt("profitAmount"), "$0.00");
+  check("−$0.003 → 색 없음", el("profitAmount").className.includes("loss"), false);
+  click(currencyBtn("KRW"));
+  check("원화로 보면 −4.05원 → -4원", txt("profitAmount"), "-4원");
+  check("원화 -4원은 파랑(loss)", el("profitAmount").classList.contains("loss"), true);
+  click(currencyBtn("USD"));
+  type("holdAvg", "9.999"); // +$0.003
+  check("+$0.003 → $0.00 (부호 없음)", txt("profitAmount"), "$0.00");
+  check("+$0.003 → 색 없음", el("profitAmount").className.includes("profit"), false);
+  click(currencyBtn("KRW"));
+  check("원화로 보면 +4원, 빨강(profit)", [txt("profitAmount"), el("profitAmount").classList.contains("profit")], ["+4원", true]);
+  click(currencyBtn("USD"));
+  type("holdAvg", "10");
+  check("딱 본전이면 $0.00", txt("profitAmount"), "$0.00");
+  type("holdAvg", "10.01"); // −$0.03는 그대로 보여요
+  check("−$0.03은 그대로 -$0.03, 파랑", [txt("profitAmount"), el("profitAmount").classList.contains("loss")], ["-$0.03", true]);
+
   section("8. 마지막 확인");
   check("끝까지 가로 넘침 없음", noOverflow(), true);
 }

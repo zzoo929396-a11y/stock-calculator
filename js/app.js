@@ -32,10 +32,25 @@ function formatPercent(n) {
   return (rounded > 0 ? "+" : "") + rounded.toFixed(2) + "%";
 }
 
-/** 부호 붙은 결과 금액: +$12.00 / -$100.00 / -135,000원 */
+/** 화면 글자가 0인지: "$0.00", "0원"처럼 1~9 숫자가 하나도 없으면 0이에요 */
+function isZeroText(text) {
+  return !/[1-9]/.test(text);
+}
+
+/**
+ * 부호 붙은 결과 금액: +$12.00 / -$100.00 / -135,000원
+ * 반올림해서 0이 되는 아주 작은 금액(−$0.003)은 부호 없이 $0.00이에요.
+ */
 function formatSignedMoney(n) {
-  const sign = n > 0 ? "+" : n < 0 ? "-" : "";
-  return sign + displayMoney(Math.abs(n));
+  const text = displayMoney(Math.abs(n));
+  if (isZeroText(text)) return text;
+  return (n > 0 ? "+" : "-") + text;
+}
+
+/** 결과 금액의 색: 화면에 보이는 금액 기준이에요 (−$0.003은 색 없음, 원화로 -4원이면 파랑) */
+function moneyToneClass(n) {
+  if (n === null || isZeroText(displayMoney(Math.abs(n)))) return "";
+  return n > 0 ? "profit" : "loss";
 }
 
 /** 금액을 원화로 보여줘야 하는지: 미국 주식 + "원화" 선택 + 환율이 있을 때 */
@@ -793,7 +808,7 @@ function renderResults() {
     setResult("profitRate", formatPercent(r.profitRate), toneClass(r.profitRate));
     setResult("profitRateBefore",
       r.profitRateBefore === null ? "—" : formatPercent(r.profitRateBefore), toneClass(r.profitRateBefore));
-    setResult("profitAmount", formatSignedMoney(r.profitAmount), toneClass(r.profitAmount));
+    setResult("profitAmount", formatSignedMoney(r.profitAmount), moneyToneClass(r.profitAmount));
     setResult("totalValue", displayMoney(r.totalValue));
   }
   setResult("addQty", `${formatQty(r.buyQty)}주`);
