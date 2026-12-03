@@ -56,6 +56,9 @@ stock-calculator/
 ├── index.html        화면 구조: 메뉴 + 상단 요약 줄 + 페이지 5개 (아래 "화면 구성" 참고)
 ├── style.css         디자인 (색상 변수, 카드, 메뉴(사이드/하단 탭바), 요약 줄, 자동완성, 즐겨찾기, 토스트, 시나리오, 메모)
 ├── project.md        이 문서
+├── README.md         GitHub 첫 화면 설명서 (7단계 마무리): 소개, 사용법, API 키, 공식, 파일 구조, 테스트
+├── docs/
+│   └── screenshot-mobile.png   README용 휴대폰 화면 3장 (가짜 데이터로 찍음: TSLA 10주 × $100, 현재가 $85)
 ├── js/
 │   ├── stocks.js     검색용 종목 목록 (미국 약 160개, 한국 약 110개)
 │   ├── search.js     종목 검색 점수 계산 + 자동완성 드롭다운 (+ Finnhub 검색 결과 덧붙이기)
